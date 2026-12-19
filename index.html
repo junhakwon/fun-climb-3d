@@ -2,8 +2,15 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fun Climb 3D</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fun Climb">
+<meta name="theme-color" content="#0c1914">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
 <meta name="claude:search" content="A personal growth tracker that asks what you enjoy and which kinds of fun drive you, then plots every activity you log as a glowing point in a 3D space: time on X, a 1-10 fun score on Y, how beneficial it is to you on Z. You drag to orbit the climb path, log activities with fun score, fun tier, benefit, energy and a note, and get reframing ideas for chores. Dark mountain-green look, like a 3D habit journal.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;800&display=swap" rel="stylesheet">
@@ -56,6 +63,37 @@ dialog::backdrop{background:#000a}
 .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:5px}
 #reframe{margin-top:10px;background:var(--bg);border-radius:10px;padding:10px;display:none}
 @media(prefers-reduced-motion:reduce){.fuel i{transition:none}}
+/* older iOS without light-dark() */
+@supports not (color:light-dark(#000,#fff)){
+:root{--bg:#eef5ef;--panel:#fff;--line:#cfe0d4;--ink:#10211a;--mute:#4f6b5f;--grow:#1f8a5b}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1914;--panel:#13261f;--line:#24443a;--ink:#e7f3ec;--mute:#93b3a5;--grow:#6fe0a8}}
+#stage{background:var(--panel)}}
+html{-webkit-text-size-adjust:100%}
+body{-webkit-tap-highlight-color:transparent}
+button,select,input[type=range],summary{touch-action:manipulation}
+header{padding-top:max(18px,env(safe-area-inset-top));padding-left:max(16px,calc(50% - 620px),env(safe-area-inset-left));padding-right:max(16px,calc(50% - 620px),env(safe-area-inset-right))}
+main{padding-left:max(16px,calc(50% - 620px),env(safe-area-inset-left));padding-right:max(16px,calc(50% - 620px),env(safe-area-inset-right));padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+input[type=range]{height:32px}
+dialog{max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto}
+#axes .s{display:none}
+@media(max-width:600px){
+  header{gap:8px;padding-bottom:8px}
+  h1{font-size:26px}
+  header p{font-size:14px}
+  header .row{width:100%}
+  main{gap:12px;padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right));padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+  .card{padding:14px;border-radius:12px}
+  #stage{height:56svh;min-height:300px;max-height:520px}
+  .viewbtns{left:8px;right:8px;top:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .viewbtns::-webkit-scrollbar{display:none}
+  .viewbtns button,.viewbtns select{flex:none;min-height:40px;padding:0 12px;font-size:14px;background:color-mix(in srgb,var(--panel) 88%,transparent)}
+  #axes{left:8px;right:8px;bottom:8px;text-align:center;padding:5px 8px}
+  #axes .l{display:none}#axes .s{display:inline}
+  #tip{left:8px!important;right:8px;top:auto!important;bottom:44px;max-width:none}
+  .feed{max-height:none}
+  #focusLog{position:fixed;z-index:5;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));min-height:52px;font-size:17px;border-radius:14px;box-shadow:0 8px 24px #0006}
+  .big{font-size:30px}
+}
 </style>
 </head>
 <body>
@@ -74,9 +112,9 @@ dialog::backdrop{background:#000a}
     <canvas id="cv"></canvas>
     <div id="tip"></div>
     <div class="viewbtns">
-      <button id="vIso">입체</button><button id="vXY">X·Y</button><button id="vXZ">X·Z</button><button id="vSpin">회전</button><select id="range" aria-label="기간" style="width:auto;min-height:44px;padding:0 8px"><option value="7">7일</option><option value="30">30일</option><option value="0" selected>전체</option></select>
+      <button id="vIso">입체</button><button id="vXY">X·Y</button><button id="vXZ">X·Z</button><button id="vSpin" aria-pressed="true">회전 ■</button><select id="range" aria-label="기간" style="width:auto;min-height:44px;padding:0 8px"><option value="7">7일</option><option value="30">30일</option><option value="0" selected>전체</option></select>
     </div>
-    <div id="axes"><b>X</b> 시간(날짜) · <b>Y</b> 재미 점수(1→10) · <b>Z</b> 나에게 이로움(−5→+5) · 크기 = 규율</div>
+    <div id="axes"><span class="l"><b>X</b> 시간(날짜) · <b>Y</b> 재미 점수(1→10) · <b>Z</b> 나에게 이로움(−5→+5) · 크기 = 규율</span><span class="s"><b>X</b> 시간 · <b>Y</b> 재미 · <b>Z</b> 이로움 · 크기 규율</span></div>
     <p id="loading" style="position:absolute;inset:0;display:grid;place-items:center;margin:0;color:var(--mute)">3D 공간을 불러오는 중…</p>
   </section>
 
@@ -308,18 +346,19 @@ function init3D(){
     const marks=[...dayMarks];const step=Math.ceil(marks.length/7);buildFrame(marks.filter((_,i)=>i%step===0||i===marks.length-1));
   }
   // orbit
-  let th=-.75,ph=1.05,rad=21,tgt=new THREE.Vector3(W/2,H/2-.5,0),spin=false,goal=null;
+  let th=-.75,ph=1.05,rad=21,fitK=1,tgt=new THREE.Vector3(W/2,H/2-.5,0),spin=true,goal=null,idle=0;
+  const setSpin=v=>{spin=v;$('vSpin').setAttribute('aria-pressed',v);$('vSpin').textContent=v?'회전 ■':'회전 ▶'};
   const place=()=>{cam.position.set(tgt.x+rad*Math.sin(ph)*Math.sin(th),tgt.y+rad*Math.cos(ph),tgt.z+rad*Math.sin(ph)*Math.cos(th));cam.lookAt(tgt)};
-  const ptrs=new Map();let pd=0;
-  cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);goal=null;spin=false});
+  const ptrs=new Map();let moved=0,auto=true;
+  cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);moved=0;goal=null;idle=-1;if(auto)spin=false});
   cv.addEventListener('pointermove',e=>{
     const p=ptrs.get(e.pointerId);
     if(!p){hover(e);return}
-    if(ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);ptrs.set(e.pointerId,[e.clientX,e.clientY]);const [c,f]=[...ptrs.values()];const d2=Math.hypot(c[0]-f[0],c[1]-f[1]);rad=Math.max(8,Math.min(45,rad*d/d2));return}
-    th-=(e.clientX-p[0])*.008;ph=Math.max(.15,Math.min(1.55,ph-(e.clientY-p[1])*.008));ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+    if(ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);ptrs.set(e.pointerId,[e.clientX,e.clientY]);const [c,f]=[...ptrs.values()];const d2=Math.hypot(c[0]-f[0],c[1]-f[1]);rad=Math.max(8,Math.min(70,rad*d/d2));moved=99;return}
+    moved+=Math.abs(e.clientX-p[0])+Math.abs(e.clientY-p[1]);th-=(e.clientX-p[0])*.008;ph=Math.max(.15,Math.min(1.55,ph-(e.clientY-p[1])*.008));ptrs.set(e.pointerId,[e.clientX,e.clientY]);
   });
-  const up=e=>{ptrs.delete(e.pointerId)};cv.addEventListener('pointerup',e=>{up(e);hover(e,true)});cv.addEventListener('pointercancel',up);
-  cv.addEventListener('wheel',e=>{e.preventDefault();rad=Math.max(8,Math.min(45,rad*(1+Math.sign(e.deltaY)*.08)))},{passive:false});
+  const up=e=>{ptrs.delete(e.pointerId);if(!ptrs.size)idle=0};cv.addEventListener('pointerup',e=>{up(e);if(moved<8)hover(e,true)});cv.addEventListener('pointercancel',up);
+  cv.addEventListener('wheel',e=>{e.preventDefault();rad=Math.max(8,Math.min(70,rad*(1+Math.sign(e.deltaY)*.08)))},{passive:false});
   const ray=new THREE.Raycaster(),mv=new THREE.Vector2(),tip=$('tip');let hot=null;
   function hover(e,click){
     const b=cv.getBoundingClientRect();mv.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);ray.setFromCamera(mv,cam);
@@ -331,23 +370,25 @@ function init3D(){
     else if(!click||!h){tip.style.display='none';cv.style.cursor='grab'}
   }
   const views={vIso:[-.75,1.05,21],vXY:[0,1.5707,19],vXZ:[0,.16,19]};
-  Object.keys(views).forEach(k=>$(k).onclick=()=>{goal=views[k];spin=false});
-  $('vSpin').onclick=()=>{spin=!spin;goal=null};
-  const size=()=>{const w=cv.clientWidth,h=cv.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()};
+  Object.keys(views).forEach(k=>$(k).onclick=()=>{goal=[views[k][0],views[k][1],views[k][2]*fitK];auto=false;setSpin(false)});
+  $('vSpin').onclick=()=>{auto=!spin;setSpin(!spin);goal=null};
+  const size=()=>{const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();const k=Math.max(1,1.05/cam.aspect);rad=rad/fitK*k;fitK=k};
   const ro=new ResizeObserver(size);ro.observe(cv);
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let t0=performance.now();
   function loop(t){
     const dt=Math.min(.05,(t-t0)/1000);t0=t;
     if(goal){th+=(goal[0]-th)*.12;ph+=(goal[1]-ph)*.12;rad+=(goal[2]-rad)*.12;if(Math.abs(goal[0]-th)+Math.abs(goal[1]-ph)<.002)goal=null}
-    if(spin&&!reduce)th+=dt*.35;
+    if(idle>=0&&!spin&&auto){idle+=dt;if(idle>4){spin=true;idle=-1}}
+    if(spin)th+=dt*(reduce?.12:.3);
     pick.forEach((m,i)=>{if(m.userData.grow!==undefined){m.userData.grow=Math.min(1,m.userData.grow+dt*(reduce?99:2.5)-i*0);const s=1-Math.pow(1-m.userData.grow,3);m.scale.setScalar(Math.max(.01,s));if(m.userData.grow>=1)delete m.userData.grow}
       if(!reduce)m.position.y=m.userData.base+Math.sin(t/900+i)*.04});
     place();R.render(scene,cam);requestAnimationFrame(loop);
   }
   $('range').onchange=()=>build(true);
-  addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select,dialog'))return;const k={ArrowLeft:[.12,0],ArrowRight:[-.12,0],ArrowUp:[0,-.08],ArrowDown:[0,.08]}[e.key];if(!k)return;e.preventDefault();goal=null;th+=k[0];ph=Math.max(.15,Math.min(1.55,ph+k[1]))});
+  addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select,dialog'))return;if(e.key.startsWith('Arrow')){spin=false;idle=0}const k={ArrowLeft:[.12,0],ArrowRight:[-.12,0],ArrowUp:[0,-.08],ArrowDown:[0,.08]}[e.key];if(!k)return;e.preventDefault();goal=null;th+=k[0];ph=Math.max(.15,Math.min(1.55,ph+k[1]))});
   G={build};build(false);size();requestAnimationFrame(loop);
+  document.addEventListener('visibilitychange',()=>{t0=performance.now()});
   new MutationObserver(()=>build(false)).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 }
 
@@ -361,6 +402,7 @@ function renderAll(anim){
   renderStats();renderFeed();G?.build(anim);
 }
 syncR();renderAll();init3D();
+if('serviceWorker' in navigator&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(!S.profile)openOnb();
 }
 </script>
