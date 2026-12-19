@@ -63,6 +63,22 @@ dialog::backdrop{background:#000a}
 .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:5px}
 #reframe{margin-top:10px;background:var(--bg);border-radius:10px;padding:10px;display:none}
 @media(prefers-reduced-motion:reduce){.fuel i{transition:none}}
+.seg{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px}
+.seg button{min-height:44px;padding:0;font-size:15px;border-radius:9px;font-variant-numeric:tabular-nums}
+.seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1a0d08}
+.seg button.pos[aria-pressed=true]{background:var(--grow);border-color:var(--grow);color:var(--bg)}
+.seg.tier button{font-size:13px;line-height:1.2}
+#typeChips .chip[aria-pressed=true]{background:var(--c);border-color:var(--c);color:#14110f}
+#typeChips .chip::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:1px}
+#typeChips .chip[aria-pressed=true]::before{background:#14110f}
+.quick{margin-top:8px}.quick:empty{display:none}
+.quick .chip{min-height:36px;font-size:14px;font-weight:400}
+details#more{margin-top:12px;border-top:1px solid var(--line);padding-top:4px}
+details#more summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:4px;color:var(--mute);font-size:14px}
+[data-day][aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+.shead{display:flex;justify-content:space-between;align-items:center}
+.only-m{display:none}
+#scrim{position:fixed;inset:0;background:#0008;z-index:19}
 /* older iOS without light-dark() */
 @supports not (color:light-dark(#000,#fff)){
 :root{--bg:#eef5ef;--panel:#fff;--line:#cfe0d4;--ink:#10211a;--mute:#4f6b5f;--grow:#1f8a5b}
@@ -93,7 +109,13 @@ dialog{max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-
   .feed{max-height:none}
   #focusLog{position:fixed;z-index:5;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));min-height:52px;font-size:17px;border-radius:14px;box-shadow:0 8px 24px #0006}
   .big{font-size:30px}
+  .only-m{display:inline-flex;align-items:center}
+  #logCard{position:fixed;left:0;right:0;bottom:0;z-index:20;max-height:90dvh;overflow:auto;overscroll-behavior:contain;border-radius:18px 18px 0 0;border-bottom:0;padding:10px 14px calc(16px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .25s ease;box-shadow:0 -10px 40px #0007;visibility:hidden}
+  #logCard.open{transform:none;visibility:visible}
+  #logCard .shead{position:sticky;top:-10px;background:var(--panel);padding:6px 0;z-index:1}
+  #logCard::before{content:"";display:block;width:40px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 4px}
 }
+@media(prefers-reduced-motion:reduce){#logCard{transition:none}}
 </style>
 </head>
 <body>
@@ -135,28 +157,32 @@ dialog{max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-
       <p class="note" id="nudge" style="margin:8px 0 0;color:var(--ink)"></p>
     </section>
 
-    <section class="card">
-      <h2 id="logH">활동 기록</h2>
-      <form id="logForm">
+    <section class="card" id="logCard" aria-labelledby="logH">
+      <div class="shead"><h2 id="logH">활동 기록</h2><button type="button" id="closeLog" class="only-m">닫기</button></div>
+      <form id="logForm" autocomplete="off">
         <label for="lTitle">무엇을 했나요?</label>
-        <input id="lTitle" required placeholder="예: 턱걸이 5세트, 일본어 기사 읽기">
-        <div class="row">
-          <div><label for="lType">재미 유형</label><select id="lType"></select></div>
-          <div><label for="lDate">날짜</label><input id="lDate" type="date"></div>
-        </div>
-        <label for="lFun">얼마나 재밌었나요? <b id="lFunV">6</b>/10</label>
-        <input id="lFun" type="range" min="1" max="10" value="6">
-        <label for="lTier">재미의 종류: <b id="lTierV">2</b> <span id="lTierN" class="note"></span></label>
-        <input id="lTier" type="range" min="1" max="3" value="2">
-        <label for="lBen">나에게 얼마나 이로웠나요? <b id="lBenV">+3</b> <span class="note">(해로움 −5 ~ +5 이로움)</span></label>
-        <input id="lBen" type="range" min="-5" max="5" value="3">
-        <label for="lEnergy">에너지가 얼마나 채워졌나요? <b id="lEnergyV">+2</b></label>
-        <input id="lEnergy" type="range" min="-5" max="5" value="2">
-        <label for="lDisc">규율 점수 (얼마나 의지가 필요했나): <b id="lDiscV">3</b></label>
-        <input id="lDisc" type="range" min="1" max="5" value="3">
-        <label for="lNote">과정에서 즐거웠던 점</label>
+        <input id="lTitle" required enterkeyhint="done" placeholder="예: 턱걸이 5세트, 일본어 기사 읽기">
+        <div class="chips quick" id="quick" aria-label="빠른 선택"></div>
+        <label>재미 유형</label>
+        <div class="chips" id="typeChips"></div><input type="hidden" id="lType">
+        <label>얼마나 재밌었나요? <b id="lFunV">6</b>/10 <span class="note">· Y축</span></label>
+        <div class="seg" data-f="lFun" data-a="1" data-b="10"></div><input type="hidden" id="lFun" value="6">
+        <label>나에게 얼마나 이로웠나요? <b id="lBenV">+3</b> <span class="note">· Z축 (해로움 −5 ~ +5 이로움)</span></label>
+        <div class="seg" data-f="lBen" data-a="-5" data-b="5"></div><input type="hidden" id="lBen" value="3">
+        <label>에너지가 얼마나 채워졌나요? <b id="lEnergyV">+2</b></label>
+        <div class="seg" data-f="lEnergy" data-a="-5" data-b="5"></div><input type="hidden" id="lEnergy" value="2">
+        <label for="lNote">과정에서 즐거웠던 점 <span class="note">(선택)</span></label>
         <textarea id="lNote" rows="2" placeholder="결과와 상관없이, 오늘 시도에서 재밌었던 순간"></textarea>
-        <div class="row" style="margin-top:12px"><button class="pri" type="submit">공간에 올리기</button></div>
+        <details id="more"><summary>더 자세히 · 날짜 <b id="dateV">오늘</b> · 종류 · 규율</summary>
+          <label>날짜</label>
+          <div class="row"><button type="button" data-day="0">오늘</button><button type="button" data-day="1">어제</button><input id="lDate" type="date" aria-label="날짜 직접 고르기"></div>
+          <label>재미의 종류: <b id="lTierV">2</b> <span id="lTierN" class="note"></span></label>
+          <div class="seg" data-f="lTier" data-a="1" data-b="3"></div><input type="hidden" id="lTier" value="2">
+          <label>규율 점수 (얼마나 의지가 필요했나): <b id="lDiscV">3</b></label>
+          <div class="seg" data-f="lDisc" data-a="1" data-b="5"></div><input type="hidden" id="lDisc" value="3">
+        </details>
+        <button class="pri" type="submit" id="submitLog" style="width:100%;margin-top:14px;min-height:52px;font-size:17px">공간에 올리기</button>
+        <p class="note" id="logMsg" role="status" style="margin:8px 0 0;min-height:1.4em"></p>
       </form>
     </section>
   </div>
@@ -179,6 +205,7 @@ dialog{max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-
   </section>
 </main>
 
+<div id="scrim" hidden></div>
 <dialog id="onb" aria-labelledby="onbH">
   <div class="steps"><i></i><i></i><i></i><i></i></div>
   <div id="onbBody"></div>
@@ -238,15 +265,39 @@ $('editProfile').onclick=openOnb;
 $('onb').addEventListener('cancel',e=>{if(!S.profile)e.preventDefault()});
 
 /* ---------- form ---------- */
-const syncR=()=>{$('lFunV').textContent=$('lFun').value;$('lTierV').textContent=$('lTier').value;$('lTierN').textContent=TIER[$('lTier').value];const v=+$('lEnergy').value;$('lEnergyV').textContent=(v>0?'+':'')+v;$('lDiscV').textContent=$('lDisc').value;const b=+$('lBen').value;$('lBenV').textContent=(b>0?'+':'')+b};
-['lFun','lTier','lBen','lEnergy','lDisc'].forEach(i=>$(i).addEventListener('input',syncR));
+const SEG_N={lTier:t=>TIER[t]};
+document.querySelectorAll('.seg').forEach(g=>{const a=+g.dataset.a,b=+g.dataset.b,f=g.dataset.f;g.style.setProperty('--n',b-a+1);if(f==='lTier')g.classList.add('tier');
+  g.innerHTML=Array.from({length:b-a+1},(_,i)=>{const v=a+i,t=f==='lTier'?TIER[v]:(a<0&&v>0?'+'+v:v);return `<button type="button" data-v="${v}" class="${a<0&&v>0?'pos':''}" aria-label="${v}">${t}</button>`}).join('');
+  g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const inp=$(f);inp.value=b.dataset.v;inp.dispatchEvent(new Event('input',{bubbles:true}))})});
+const syncR=()=>{$('lFunV').textContent=$('lFun').value;$('lTierV').textContent=$('lTier').value;$('lTierN').textContent=TIER[$('lTier').value];$('lEnergyV').textContent=sg(+$('lEnergy').value);$('lDiscV').textContent=$('lDisc').value;$('lBenV').textContent=sg(+$('lBen').value);
+  document.querySelectorAll('.seg').forEach(g=>{const v=$(g.dataset.f).value;g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))});
+  const t=$('lType').value;document.querySelectorAll('#typeChips .chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.t===t));
+  const d=$('lDate').value,dd=d?dayNum(today())-dayNum(d):0;$('dateV').textContent=dd===0?'오늘':dd===1?'어제':d.slice(5).replace('-','/');document.querySelectorAll('[data-day]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.day===dd))};
+document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#logForm'))syncR()});
+$('lDate').addEventListener('change',syncR);
+document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{const d=new Date();d.setDate(d.getDate()-b.dataset.day);$('lDate').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');syncR()});
+$('typeChips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;$('lType').value=c.dataset.t;syncR()});
+$('lTitle').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}});
+$('quick').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;const t=c.dataset.q;$('lTitle').value=t;
+  const last=[...S.logs].reverse().find(l=>l.title===t&&!l.log_id.startsWith('s'))||[...S.logs].reverse().find(l=>l.title===t);
+  if(last){$('lType').value=last.fun_type_tag;$('lFun').value=FUN(last);$('lBen').value=BEN(last);$('lEnergy').value=last.energy_delta;$('lTier').value=last.fun_tier;$('lDisc').value=last.discipline_score}
+  syncR()});
+function renderQuick(){const seen=new Set(),out=[];[...S.logs].sort((a,b)=>a.date<b.date?1:-1).forEach(l=>{if(!seen.has(l.title)&&out.length<6){seen.add(l.title);out.push(l.title)}});(S.profile?.likes||[]).forEach(x=>{if(!seen.has(x)&&out.length<9){seen.add(x);out.push(x)}});
+  $('quick').innerHTML=out.map(t=>`<button type="button" class="chip" data-q="${esc(t)}">${esc(t)}</button>`).join('')}
+const mobile=()=>matchMedia('(max-width:600px)').matches;
+function openLog(){if(mobile()){$('logCard').classList.add('open');$('scrim').hidden=false;document.body.style.overflow='hidden';$('logCard').scrollTop=0}else{$('lTitle').focus();$('logCard').scrollIntoView({block:'center',behavior:'smooth'})}}
+function closeLog(){$('logCard').classList.remove('open');$('scrim').hidden=true;document.body.style.overflow=''}
+$('closeLog').onclick=closeLog;$('scrim').onclick=closeLog;
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('logCard').classList.contains('open'))closeLog()});
 $('lDate').value=today();
-$('focusLog').onclick=()=>{$('lTitle').focus();$('lTitle').scrollIntoView({block:'center',behavior:'smooth'})};
+$('focusLog').onclick=openLog;
 $('logForm').addEventListener('submit',e=>{
   e.preventDefault();
   if(S.sample){S.logs=[];S.sample=false}
   S.logs.push({log_id:Date.now().toString(36),title:$('lTitle').value.trim(),fun_type_tag:$('lType').value,fun_score:+$('lFun').value,fun_tier:+$('lTier').value,benefit:+$('lBen').value,energy_delta:+$('lEnergy').value,discipline_score:+$('lDisc').value,process_enjoyment_note:$('lNote').value.trim(),date:$('lDate').value||today(),saved_at:new Date().toISOString()});
-  save();$('lTitle').value='';$('lNote').value='';renderAll(true);
+  const tt=$('lTitle').value.trim();save();$('lTitle').value='';$('lNote').value='';$('lDate').value=today();$('more').open=false;renderAll(true);
+  $('logMsg').textContent='“'+tt+'”을(를) 공간에 올렸어요.';setTimeout(()=>$('logMsg').textContent='',3500);
+  if(mobile()){closeLog();$('stage').scrollIntoView({block:'start',behavior:'smooth'})}
 });
 
 /* ---------- stats & feed ---------- */
@@ -397,8 +448,8 @@ function renderAll(anim){
   $('hello').textContent=p.name?`${p.name}님, 오늘의 오르막길에서 작은 재미를 발견했나요?`:'오늘의 오르막길에서 작은 재미를 발견했나요?';
   const pref=p.types?.length?p.types:TYPES.map(t=>t.id);
   const cur=$('lType').value;
-  $('lType').innerHTML=[...pref,...TYPES.map(t=>t.id).filter(i=>!pref.includes(i))].map(i=>`<option value="${i}">${T(i).n}</option>`).join('');
-  if(cur)$('lType').value=cur;
+  $('typeChips').innerHTML=[...pref,...TYPES.map(t=>t.id).filter(i=>!pref.includes(i))].map(i=>`<button type="button" class="chip" data-t="${i}" style="--c:${T(i).c}">${T(i).n}</button>`).join('');
+  $('lType').value=cur||pref[0];renderQuick();syncR();
   renderStats();renderFeed();G?.build(anim);
 }
 syncR();renderAll();init3D();
