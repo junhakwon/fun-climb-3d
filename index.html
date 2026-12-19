@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fun Climb 3D</title>
+<meta name="claude:search" content="A personal growth tracker that asks what you enjoy and which kinds of fun drive you, then plots every activity you log as a glowing point in a 3D space: time on X, fun tier on Y, energy change on Z. You drag to orbit the climb path, log activities with tier, energy and a note, and get reframing ideas for chores. Dark mountain-green look, like a 3D habit journal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef5ef,#0c1914);--panel:light-dark(#ffffff,#13261f);--line:light-dark(#cfe0d4,#24443a);--ink:light-dark(#10211a,#e7f3ec);--mute:light-dark(#4f6b5f,#93b3a5);--acc:#ff7a59;--grow:light-dark(#1f8a5b,#6fe0a8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Gothic A1",system-ui,sans-serif;overflow-x:clip}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.05;margin:0;font-weight:800}
+h2{font-size:20px;margin:0 0 10px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;padding:18px max(16px,calc(50% - 620px)) 10px}
+header p{margin:4px 0 0;color:var(--mute)}
+main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px;padding:0 max(16px,calc(50% - 620px)) 32px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+#stage{position:relative;height:min(62vh,560px);min-height:340px;padding:0;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,light-dark(#ffffff,#183a2e),var(--panel))}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;max-width:240px;display:none;box-shadow:0 6px 20px #0004}
+#axes{position:absolute;left:12px;bottom:10px;font-size:13px;color:var(--mute);background:color-mix(in srgb,var(--panel) 80%,transparent);padding:6px 10px;border-radius:8px}
+#axes b{color:var(--ink)}
+.viewbtns{position:absolute;right:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+input,select,textarea{width:100%;font:16px "Gothic A1",sans-serif;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input[type=range]{padding:0;accent-color:var(--acc)}
+button{font:600 15px "Gothic A1",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#1a0d08}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;padding:0 12px;border-radius:999px;font-weight:600}
+.chip[aria-pressed=true]{background:var(--grow);color:var(--bg);border-color:var(--grow)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1 1 140px}
+.side{display:grid;gap:16px;align-content:start}
+.fuel{height:14px;border-radius:99px;background:var(--line);overflow:hidden}
+.fuel i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--grow));transition:width .5s}
+.big{font-size:36px;font-weight:800;line-height:1}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;text-align:center}
+.stats small{display:block;color:var(--mute);font-size:13px}
+.bar{display:flex;height:12px;border-radius:99px;overflow:hidden;background:var(--line);margin-top:6px}
+.feed{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:360px;overflow:auto}
+.feed li{border-left:4px solid var(--c);padding:6px 10px;background:var(--bg);border-radius:0 10px 10px 0;font-size:15px}
+.feed small{color:var(--mute)}
+.feed .x{float:right;min-height:32px;padding:0 8px;font-size:13px}
+.note{font-size:13px;color:var(--mute)}
+.wide{grid-column:1/-1}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);width:min(560px,94vw);padding:22px}
+dialog::backdrop{background:#000a}
+.steps{display:flex;gap:6px;margin-bottom:12px}.steps i{flex:1;height:5px;border-radius:9px;background:var(--line)}.steps i.on{background:var(--acc)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-top:8px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:5px}
+#reframe{margin-top:10px;background:var(--bg);border-radius:10px;padding:10px;display:none}
+@media(prefers-reduced-motion:reduce){.fuel i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>나의 오르막길, 3D로</h1>
+    <p id="hello">오늘의 오르막길에서 작은 재미를 발견했나요?</p>
+  </div>
+  <div class="row" style="flex:0 1 auto">
+    <button id="editProfile">재미 프로필</button>
+    <button class="pri" id="focusLog">+ 활동 기록</button>
+  </div>
+</header>
+<main>
+  <section class="card" id="stage" aria-label="3D 성장 공간">
+    <canvas id="cv"></canvas>
+    <div id="tip"></div>
+    <div class="viewbtns">
+      <button id="vIso">입체</button><button id="vXY">X·Y</button><button id="vXZ">X·Z</button><button id="vSpin">회전</button><select id="range" aria-label="기간" style="width:auto;min-height:44px;padding:0 8px"><option value="7">7일</option><option value="30">30일</option><option value="0" selected>전체</option></select>
+    </div>
+    <div id="axes"><b>X</b> 시간(날짜) · <b>Y</b> 재미 단계(1→3) · <b>Z</b> 에너지 변화(−5→+5) · 크기 = 규율</div>
+    <p id="loading" style="position:absolute;inset:0;display:grid;place-items:center;margin:0;color:var(--mute)">3D 공간을 불러오는 중…</p>
+  </section>
+
+  <div class="side">
+    <section class="card">
+      <h2>멘탈 연료</h2>
+      <div class="row"><div class="big" id="fuelNum">50</div><div style="flex:3 1 160px"><div class="fuel"><i id="fuelBar" style="width:50%"></i></div><div class="note" id="fuelMsg">수행할수록 채워지는 에너지</div></div></div>
+      <div class="stats" style="margin-top:14px">
+        <div><b class="big" style="font-size:24px" id="sCount">0</b><small>기록</small></div>
+        <div><b class="big" style="font-size:24px" id="sTier">–</b><small>평균 단계</small></div>
+        <div><b class="big" style="font-size:24px" id="sDays">0</b><small>오른 날</small></div>
+      </div>
+      <label>재충전 vs 소모 (최근 7일)</label>
+      <div class="bar" id="balance"></div>
+      <div class="note" id="balanceTxt"></div>
+      <label>재미 문해력 <b id="litV">–</b>/100</label>
+      <div class="fuel"><i id="litBar" style="width:0%"></i></div>
+      <p class="note" id="nudge" style="margin:8px 0 0;color:var(--ink)"></p>
+    </section>
+
+    <section class="card">
+      <h2 id="logH">활동 기록</h2>
+      <form id="logForm">
+        <label for="lTitle">무엇을 했나요?</label>
+        <input id="lTitle" required placeholder="예: 턱걸이 5세트, 일본어 기사 읽기">
+        <div class="row">
+          <div><label for="lType">재미 유형</label><select id="lType"></select></div>
+          <div><label for="lDate">날짜</label><input id="lDate" type="date"></div>
+        </div>
+        <label for="lTier">재미 단계: <b id="lTierV">2</b> <span id="lTierN" class="note"></span></label>
+        <input id="lTier" type="range" min="1" max="3" value="2">
+        <label for="lEnergy">에너지가 얼마나 채워졌나요? <b id="lEnergyV">+2</b></label>
+        <input id="lEnergy" type="range" min="-5" max="5" value="2">
+        <label for="lDisc">규율 점수 (얼마나 의지가 필요했나): <b id="lDiscV">3</b></label>
+        <input id="lDisc" type="range" min="1" max="5" value="3">
+        <label for="lNote">과정에서 즐거웠던 점</label>
+        <textarea id="lNote" rows="2" placeholder="결과와 상관없이, 오늘 시도에서 재밌었던 순간"></textarea>
+        <div class="row" style="margin-top:12px"><button class="pri" type="submit">공간에 올리기</button></div>
+      </form>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>의무를 재미로 잇기</h2>
+    <p class="note" style="margin-top:0">하기 싫은 일을 적으면, 내 재미 유형과 좋아하는 것에 엮어 다시 짜 드려요.</p>
+    <div class="row"><input id="chore" placeholder="예: 영어 단어 외우기"><button id="bridgeBtn" style="flex:0 0 auto">다리 놓기</button></div>
+    <div id="reframe"></div>
+  </section>
+
+  <section class="card">
+    <h2>Climb Log</h2>
+    <div class="legend" id="legend"></div>
+    <ul class="feed" id="feed" style="margin-top:10px"></ul>
+    <div class="row" style="margin-top:10px"><button id="sample">샘플 데이터 넣기</button><button id="copyData">데이터 복사</button></div>
+    <button id="undo" hidden style="margin-top:8px;width:100%"></button>
+    <p class="note" id="sampleNote"></p>
+    <details><summary class="note" style="cursor:pointer;min-height:32px">다른 기기에서 옮겨오기</summary><textarea id="importTxt" rows="3" placeholder="[데이터 복사]로 복사한 JSON 붙여넣기"></textarea><div class="row" style="margin-top:8px"><button id="importBtn">불러오기</button></div><p class="note" id="importMsg"></p></details>
+  </section>
+</main>
+
+<dialog id="onb" aria-labelledby="onbH">
+  <div class="steps"><i></i><i></i><i></i><i></i></div>
+  <div id="onbBody"></div>
+  <div class="row" style="margin-top:16px;justify-content:space-between">
+    <button id="onbBack" style="flex:0 0 auto">이전</button>
+    <button class="pri" id="onbNext" style="flex:0 0 auto">다음</button>
+  </div>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const TYPES=[
+ {id:'challenge',n:'도전·성취',c:'#ff7a59',how:'작은 레벨과 기록 갱신 목표를 붙여 보세요'},
+ {id:'explore',n:'탐험·호기심',c:'#4cc3ff',how:'매번 새로운 방법 하나를 실험해 보세요'},
+ {id:'create',n:'창작·표현',c:'#c78bff',how:'결과물을 만들어 남기는 형태로 바꿔 보세요'},
+ {id:'connect',n:'연결·관계',c:'#ffd166',how:'누군가와 함께하거나 공유해 보세요'},
+ {id:'flow',n:'몰입·리듬',c:'#6fe0a8',how:'타이머와 음악으로 끊김 없는 리듬을 만드세요'},
+ {id:'play',n:'놀이·즉흥',c:'#ff8fc6',how:'규칙을 장난스럽게 바꾸거나 게임처럼 해 보세요'}];
+const TIER={1:'즉각적 쾌락',2:'능동적 몰입',3:'성장·의미형 재미'};
+const K='funclimb3d.v1';
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dayNum=s=>{const [y,m,d]=s.split('-').map(Number);return Math.round(new Date(y,m-1,d).getTime()/864e5)};
+const T=id=>TYPES.find(t=>t.id===id)||TYPES[0];
+
+let S={profile:null,logs:[],sample:false};
+try{const raw=localStorage.getItem(K);if(raw)S=Object.assign(S,JSON.parse(raw))}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+
+/* ---------- onboarding: what you like + which fun ---------- */
+const OQ=[
+ {h:'무엇을 좋아하나요?',p:'시간 가는 줄 모르고 하는 것, 생각만 해도 기분 좋은 것을 적어 주세요. 쉼표로 여러 개.',f:d=>`<label for="oLikes">좋아하는 것</label><input id="oLikes" value="${esc((d.likes||[]).join(', '))}" placeholder="예: 턱걸이, 일본어, 산책, 그림">`,r:()=>({likes:$('oLikes').value.split(/[,，]/).map(s=>s.trim()).filter(Boolean)})},
+ {h:'어떤 재미가 당신을 움직이나요?',p:'끌리는 재미 유형을 모두 골라 주세요. 이 유형들이 3D 공간의 색이 됩니다.',f:d=>`<div class="chips">${TYPES.map(t=>`<button type="button" class="chip" data-t="${t.id}" aria-pressed="${(d.types||[]).includes(t.id)}" style="--c:${t.c}">${t.n}</button>`).join('')}</div>`,r:()=>({types:[...document.querySelectorAll('#onbBody .chip[aria-pressed=true]')].map(b=>b.dataset.t)})},
+ {h:'평소 무엇으로 움직이나요?',p:'정답은 없어요. 지금의 리듬을 알면 더 잘 맞는 제안을 드릴 수 있어요.',f:d=>`<div class="chips">${[['pressure','압박·마감이 있어야 움직임'],['mixed','반반'],['fun','재밌어야 움직임']].map(([v,n])=>`<button type="button" class="chip" data-m="${v}" aria-pressed="${d.motive===v}">${n}</button>`).join('')}</div>`,r:()=>({motive:(document.querySelector('#onbBody [data-m][aria-pressed=true]')||{}).dataset?.m||'mixed'})},
+ {h:'어디를 향해 오르고 있나요?',p:'정상보다 오르막 자체를 즐기는 게 목표지만, 방향은 있으면 좋아요.',f:d=>`<label for="oGoal">성장 목표</label><input id="oGoal" value="${esc(d.goal||'')}" placeholder="예: 강한 몸과 일본어 독해"><label for="oName">불릴 이름 (선택)</label><input id="oName" value="${esc(d.name||'')}">`,r:()=>({goal:$('oGoal').value.trim(),name:$('oName').value.trim()})}];
+let step=0,draft={};
+function drawStep(){
+  const q=OQ[step];
+  document.querySelectorAll('.steps i').forEach((e,i)=>e.classList.toggle('on',i<=step));
+  $('onbBody').innerHTML=`<h2 id="onbH" style="font-size:24px">${q.h}</h2><p class="note">${q.p}</p>`+q.f(draft);
+  $('onbBack').style.visibility=step?'visible':'hidden';
+  $('onbNext').textContent=step===OQ.length-1?'시작하기':'다음';
+}
+$('onbBody').addEventListener('click',e=>{
+  const b=e.target.closest('.chip');if(!b)return;
+  if(b.dataset.m)document.querySelectorAll('#onbBody [data-m]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  else b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');
+});
+$('onbNext').onclick=()=>{Object.assign(draft,OQ[step].r());if(step<OQ.length-1){step++;drawStep()}else{if(!draft.types?.length)draft.types=['challenge','flow'];S.profile=draft;save();$('onb').close();renderAll()}};
+$('onbBack').onclick=()=>{Object.assign(draft,OQ[step].r());step=Math.max(0,step-1);drawStep()};
+function openOnb(){step=0;draft=JSON.parse(JSON.stringify(S.profile||{}));drawStep();$('onb').showModal()}
+$('editProfile').onclick=openOnb;
+$('onb').addEventListener('cancel',e=>{if(!S.profile)e.preventDefault()});
+
+/* ---------- form ---------- */
+const syncR=()=>{$('lTierV').textContent=$('lTier').value;$('lTierN').textContent=TIER[$('lTier').value];const v=+$('lEnergy').value;$('lEnergyV').textContent=(v>0?'+':'')+v;$('lDiscV').textContent=$('lDisc').value};
+['lTier','lEnergy','lDisc'].forEach(i=>$(i).addEventListener('input',syncR));
+$('lDate').value=today();
+$('focusLog').onclick=()=>{$('lTitle').focus();$('lTitle').scrollIntoView({block:'center',behavior:'smooth'})};
+$('logForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  if(S.sample){S.logs=[];S.sample=false}
+  S.logs.push({log_id:Date.now().toString(36),title:$('lTitle').value.trim(),fun_type_tag:$('lType').value,fun_tier:+$('lTier').value,energy_delta:+$('lEnergy').value,discipline_score:+$('lDisc').value,process_enjoyment_note:$('lNote').value.trim(),date:$('lDate').value||today(),saved_at:new Date().toISOString()});
+  save();$('lTitle').value='';$('lNote').value='';renderAll(true);
+});
+
+/* ---------- stats & feed ---------- */
+function fuel(){const cut=dayNum(today())-6,w=S.logs.filter(l=>dayNum(l.date)>=cut);if(!w.length)return 50;const avg=w.reduce((a,l)=>a+l.energy_delta+(l.fun_tier-2)*.5,0)/w.length;return Math.round(Math.max(0,Math.min(100,50+avg*9+Math.min(w.length,7)*1.5)))}
+function literacy(){const L=S.logs;if(!L.length)return null;const types=new Set(L.map(l=>l.fun_type_tag)).size,hi=L.filter(l=>l.fun_tier>1).length/L.length,notes=L.filter(l=>l.process_enjoyment_note).length/L.length,pos=L.filter(l=>l.energy_delta>0).length/L.length;return Math.round(types/6*25+hi*30+notes*25+pos*20)}
+function nudge(){const L=[...S.logs].sort((a,b)=>a.date<b.date?1:-1).slice(0,10);if(L.length<3)return '몇 개 더 기록하면 다음 단계 제안을 드릴게요.';const t1=L.filter(l=>l.fun_tier===1),t3=L.filter(l=>l.fun_tier===3);const likes=S.profile?.likes||[];if(t1.length/L.length>=.4)return '최근 기록의 '+Math.round(t1.length/L.length*100)+'%가 1단계(즉각적 쾌락)예요. 그중 하나를 '+(likes[0]?'“'+likes[0]+'” 같은 ':'')+'능동적인 활동으로 바꿔 2단계로 올라가 볼까요?';if(t3.length/L.length>=.4)return '3단계 재미가 꾸준해요. 지금 리듬을 지키는 게 가장 큰 성장입니다.';const best=[...L].sort((a,b)=>b.energy_delta-a.energy_delta)[0];return '가장 에너지를 채워준 건 “'+best.title+'”. 여기에 의미(목표와의 연결)를 하나 더하면 3단계가 됩니다.'}
+function renderStats(){
+  const L=S.logs,f=fuel();
+  $('fuelNum').textContent=f;$('fuelBar').style.width=f+'%';
+  $('fuelMsg').textContent=f>=70?'연료가 가득해요. 한 단계 높은 재미에 도전해 볼까요?':f>=40?'안정적인 리듬이에요.':'억지로 밀어붙이기보다, 나를 채우는 활동을 하나 넣어 보세요.';
+  $('sCount').textContent=L.length;
+  $('sTier').textContent=L.length?(L.reduce((a,l)=>a+l.fun_tier,0)/L.length).toFixed(1):'–';
+  const lit=literacy();$('litV').textContent=lit??'–';$('litBar').style.width=(lit||0)+'%';$('nudge').textContent=nudge();
+  $('sDays').textContent=new Set(L.map(l=>l.date)).size;
+  const cut=dayNum(today())-6,w=L.filter(l=>dayNum(l.date)>=cut);
+  const up=w.filter(l=>l.energy_delta>0).length,dn=w.filter(l=>l.energy_delta<0).length,eq=w.length-up-dn,n=w.length||1;
+  $('balance').innerHTML=`<i style="width:${up/n*100}%;background:var(--grow)"></i><i style="width:${eq/n*100}%;background:var(--mute)"></i><i style="width:${dn/n*100}%;background:var(--acc)"></i>`;
+  $('balanceTxt').textContent=w.length?`재충전 ${up} · 중립 ${eq} · 소모 ${dn}`+(dn>up?' — 이번 주는 소모가 많아요. 좋아하는 것 하나를 끼워 넣어 보세요.':''):'아직 이번 주 기록이 없어요.';
+}
+function renderFeed(){
+  const L=[...S.logs].sort((a,b)=>a.date<b.date?1:-1);
+  $('feed').innerHTML=L.length?L.map(l=>`<li style="--c:${T(l.fun_type_tag).c}"><button class="x" data-del="${esc(l.log_id)}" aria-label="삭제">삭제</button><b>${esc(l.title)}</b><br><small>${esc(l.date)} · ${T(l.fun_type_tag).n} · 단계 ${l.fun_tier} · 에너지 ${l.energy_delta>0?'+':''}${l.energy_delta}</small>${l.process_enjoyment_note?`<br>“${esc(l.process_enjoyment_note)}”`:''}</li>`).join(''):'<li style="--c:var(--line)">첫 활동을 기록하면 3D 공간에 점이 떠올라요.</li>';
+  $('sampleNote').textContent=S.sample?'지금 보이는 기록은 샘플이에요. 첫 활동을 올리면 사라집니다.':'';
+  $('legend').innerHTML=TYPES.map(t=>`<span style="--c:${t.c}">${t.n}</span>`).join('');
+}
+let lastDel=null;$('feed').addEventListener('click',e=>{const id=e.target.dataset?.del;if(!id)return;lastDel=S.logs.find(l=>l.log_id===id);S.logs=S.logs.filter(l=>l.log_id!==id);save();renderAll();$('undo').hidden=false;$('undo').textContent='되돌리기: '+lastDel.title});
+$('undo').onclick=()=>{if(lastDel){S.logs.push(lastDel);lastDel=null;save();renderAll(true)}$('undo').hidden=true};
+$('importBtn').onclick=()=>{try{const d=JSON.parse($('importTxt').value);if(!Array.isArray(d.logs))throw 0;S.logs=d.logs.filter(l=>l&&l.date&&l.title).map(l=>({...l,fun_tier:+l.fun_tier||1,energy_delta:+l.energy_delta||0,discipline_score:+l.discipline_score||3}));if(d.profile)S.profile=d.profile;S.sample=false;save();renderAll(true);$('importMsg').textContent=S.logs.length+'개 기록을 불러왔어요.'}catch(e){$('importMsg').textContent='형식이 맞지 않아요. [데이터 복사]로 만든 JSON을 붙여 넣어 주세요.'}};
+$('copyData').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S,null,1));$('copyData').textContent='복사됨'}catch(e){$('copyData').textContent='복사 실패'}setTimeout(()=>$('copyData').textContent='데이터 복사',1500)};
+$('sample').onclick=()=>{
+  const t=dayNum(today()),D=k=>{const d=new Date((t-k)*864e5);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+  const raw=[[13,'SNS 스크롤','play',1,-2,1,''],[12,'턱걸이 3세트','challenge',2,2,4,'마지막 개수에서 버틴 느낌'],[11,'일본어 기사 1개','explore',2,1,3,'모르는 단어 3개가 재밌었음'],[10,'야근','flow',1,-4,5,''],[9,'친구와 등산','connect',3,4,2,'정상보다 중간 대화가 좋았음'],[8,'턱걸이 5세트','challenge',3,3,3,'기록 갱신'],[7,'유튜브 몰아보기','play',1,-1,1,''],[6,'스케치 30분','create',2,3,2,'선이 마음대로 안 나와도 즐거움'],[5,'일본어 팟캐스트','explore',3,3,2,'자막 없이 절반 이해'],[4,'밀린 정리','flow',2,1,4,'음악 켜니 금방'],[3,'턱걸이 + 기록 영상','create',3,4,3,'폼이 좋아진 게 보임'],[2,'회의 연속','connect',1,-3,4,''],[1,'혼자 산책','flow',2,3,1,'새 길 발견'],[0,'턱걸이 6세트','challenge',3,5,3,'몸이 가벼움']];
+  S.logs=raw.map((r,i)=>({log_id:'s'+i,date:D(r[0]),title:r[1],fun_type_tag:r[2],fun_tier:r[3],energy_delta:r[4],discipline_score:r[5],process_enjoyment_note:r[6]}));
+  S.sample=true;save();renderAll(true);
+};
+
+/* ---------- bridge mechanic ---------- */
+$('bridgeBtn').onclick=()=>{
+  const c=$('chore').value.trim();if(!c){$('chore').focus();return}
+  const p=S.profile||{},types=(p.types||['challenge']).map(T),likes=p.likes||[];
+  const pick=a=>a[Math.floor(Math.random()*a.length)];
+  const ideas=types.slice(0,3).map(t=>`<li><b style="color:${t.c}">${t.n}</b> — “${esc(c)}”에 ${t.how}.</li>`);
+  if(likes.length)ideas.push(`<li><b>좋아하는 것과 묶기</b> — “${esc(c)}” 끝나면 <b>${esc(pick(likes))}</b>, 또는 <b>${esc(pick(likes))}</b>의 맥락 안에서 해 보세요.</li>`);
+  ideas.push(`<li><b>오르막 기록</b> — 끝나고 “지쳤나, 채워졌나”만 적어 두세요. 다음 다리가 더 정확해져요.</li>`);
+  $('reframe').innerHTML='<ul style="margin:0;padding-left:18px">'+ideas.join('')+'</ul>';$('reframe').style.display='block';
+};
+
+/* ---------- 3D ---------- */
+let G=null;
+function init3D(){
+  if(!window.THREE){$('loading').textContent='3D 라이브러리를 불러오지 못했어요. 기록과 통계는 그대로 쓸 수 있어요.';return}
+  $('loading').remove();
+  const cv=$('cv'),R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+  R.setPixelRatio(Math.min(devicePixelRatio,2));
+  const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,.1,500);
+  scene.add(new THREE.AmbientLight(0xffffff,.65));const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(5,10,7);scene.add(dl);
+  const world=new THREE.Group(),dots=new THREE.Group();scene.add(world);world.add(dots);
+  const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+  const W=12,H=6,Dz=6; // box: x 0..W, y 0..H, z -Dz/2..Dz/2
+  function label(txt,size,col){const c=document.createElement('canvas'),x=c.getContext('2d');x.font=`700 ${size}px "Gothic A1",sans-serif`;c.width=Math.ceil(x.measureText(txt).width)+16;c.height=size+16;x.font=`700 ${size}px "Gothic A1",sans-serif`;x.fillStyle=col;x.textBaseline='middle';x.fillText(txt,8,c.height/2);const tx=new THREE.CanvasTexture(c);tx.minFilter=THREE.LinearFilter;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,depthTest:false,transparent:true}));s.scale.set(c.width/c.height*.45,.45,1);return s}
+  let frame=new THREE.Group();world.add(frame);
+  function buildFrame(days){
+    world.remove(frame);frame=new THREE.Group();world.add(frame);
+    const ink=dark()?'#cfe6da':'#24443a',lc=dark()?0x2f5a4b:0xb5cdbf;
+    const gm=new THREE.LineBasicMaterial({color:lc,transparent:true,opacity:.7});
+    const L=(a,b,m=gm)=>{const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a),new THREE.Vector3(...b)]);frame.add(new THREE.Line(g,m))};
+    for(let t=1;t<=3;t++){const y=(t-.5)/3*H;L([0,y,-Dz/2],[W,y,-Dz/2]);L([0,y,-Dz/2],[0,y,Dz/2]);const s=label(`${t} ${TIER[t]}`,30,ink);s.position.set(-1.6,y,-Dz/2);frame.add(s)}
+    for(let e=-5;e<=5;e+=5){const z=e/5*Dz/2;L([0,0,z],[W,0,z]);const s=label((e>0?'+':'')+e,30,ink);s.position.set(W+.6,0,z);frame.add(s)}
+    const ax=(a,b,c)=>L(a,b,new THREE.LineBasicMaterial({color:c}));
+    ax([0,0,-Dz/2],[W+.8,0,-Dz/2],0xff7a59);ax([0,0,-Dz/2],[0,H+.6,-Dz/2],0x6fe0a8);ax([0,0,-Dz/2],[0,0,Dz/2+.8],0x4cc3ff);
+    const lx=label('X 시간 →',34,'#ff7a59');lx.position.set(W+1.4,0,-Dz/2);frame.add(lx);
+    const ly=label('Y 재미 단계 ↑',34,dark()?'#6fe0a8':'#1f8a5b');ly.position.set(0,H+1,-Dz/2);frame.add(ly);
+    const lz=label('Z 에너지 +',34,'#4cc3ff');lz.position.set(0,0,Dz/2+1.4);frame.add(lz);
+    const floor=new THREE.Mesh(new THREE.PlaneGeometry(W,Dz),new THREE.MeshBasicMaterial({color:dark()?0x10241d:0xe3efe7,transparent:true,opacity:.6,side:THREE.DoubleSide}));floor.rotation.x=-Math.PI/2;floor.position.set(W/2,-.01,0);frame.add(floor);
+    if(days){days.forEach(([d,x])=>{const s=label(d.slice(5),26,ink);s.position.set(x,-.5,Dz/2+.3);frame.add(s)})}
+  }
+  let pick=[];
+  function build(anim){
+    while(dots.children.length){const o=dots.children.pop();o.geometry?.dispose()}
+    pick=[];
+    const rg=+$('range').value,cut=dayNum(today())-rg+1;
+    const L=[...S.logs].filter(l=>!rg||dayNum(l.date)>=cut).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+    if(!L.length){buildFrame(null);return}
+    const d0=dayNum(L[0].date),d1=dayNum(L[L.length-1].date),span=Math.max(1,d1-d0);
+    const same={},pts=[],dayMarks=new Map();
+    L.forEach(l=>{
+      const k=l.date,j=same[k]=(same[k]||0)+1;
+      const x=(dayNum(l.date)-d0)/span*W,y=(l.fun_tier-.5)/3*H,z=l.energy_delta/5*Dz/2+(j-1)*.25;
+      const col=new THREE.Color(T(l.fun_type_tag).c),r=.14+l.discipline_score*.05;
+      const m=new THREE.Mesh(new THREE.SphereGeometry(r,24,16),new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.35,roughness:.4}));
+      m.position.set(x,y,z);m.userData={l,base:y};if(anim){m.scale.setScalar(.01);m.userData.grow=0}dots.add(m);pick.push(m);
+      const st=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x,0,z),new THREE.Vector3(x,y,z)]);
+      dots.add(new THREE.Line(st,new THREE.LineBasicMaterial({color:col,transparent:true,opacity:.35})));
+      pts.push(new THREE.Vector3(x,y,z));dayMarks.set(l.date,x);
+    });
+    if(pts.length>1){const cur=new THREE.CatmullRomCurve3(pts,false,'centripetal');const tube=new THREE.Mesh(new THREE.TubeGeometry(cur,pts.length*12,.035,8,false),new THREE.MeshBasicMaterial({color:0xff7a59,transparent:true,opacity:.75}));dots.add(tube)}
+    const marks=[...dayMarks];const step=Math.ceil(marks.length/7);buildFrame(marks.filter((_,i)=>i%step===0||i===marks.length-1));
+  }
+  // orbit
+  let th=-.75,ph=1.05,rad=21,tgt=new THREE.Vector3(W/2,H/2-.5,0),spin=false,goal=null;
+  const place=()=>{cam.position.set(tgt.x+rad*Math.sin(ph)*Math.sin(th),tgt.y+rad*Math.cos(ph),tgt.z+rad*Math.sin(ph)*Math.cos(th));cam.lookAt(tgt)};
+  const ptrs=new Map();let pd=0;
+  cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);goal=null;spin=false});
+  cv.addEventListener('pointermove',e=>{
+    const p=ptrs.get(e.pointerId);
+    if(!p){hover(e);return}
+    if(ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);ptrs.set(e.pointerId,[e.clientX,e.clientY]);const [c,f]=[...ptrs.values()];const d2=Math.hypot(c[0]-f[0],c[1]-f[1]);rad=Math.max(8,Math.min(45,rad*d/d2));return}
+    th-=(e.clientX-p[0])*.008;ph=Math.max(.15,Math.min(1.55,ph-(e.clientY-p[1])*.008));ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  });
+  const up=e=>{ptrs.delete(e.pointerId)};cv.addEventListener('pointerup',e=>{up(e);hover(e,true)});cv.addEventListener('pointercancel',up);
+  cv.addEventListener('wheel',e=>{e.preventDefault();rad=Math.max(8,Math.min(45,rad*(1+Math.sign(e.deltaY)*.08)))},{passive:false});
+  const ray=new THREE.Raycaster(),mv=new THREE.Vector2(),tip=$('tip');let hot=null;
+  function hover(e,click){
+    const b=cv.getBoundingClientRect();mv.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);ray.setFromCamera(mv,cam);
+    const h=ray.intersectObjects(pick)[0];
+    if(hot&&(!h||h.object!==hot)){hot.material.emissiveIntensity=.35;hot=null}
+    if(h){hot=h.object;hot.material.emissiveIntensity=.9;const l=hot.userData.l;
+      tip.innerHTML=`<b>${esc(l.title)}</b><br>${esc(l.date)} · ${T(l.fun_type_tag).n}<br>단계 ${l.fun_tier} (${TIER[l.fun_tier]}) · 에너지 ${l.energy_delta>0?'+':''}${l.energy_delta} · 규율 ${l.discipline_score}${l.process_enjoyment_note?'<br>“'+esc(l.process_enjoyment_note)+'”':''}`;
+      tip.style.display='block';tip.style.left=Math.min(b.width-250,e.clientX-b.left+12)+'px';tip.style.top=Math.max(4,e.clientY-b.top-10)+'px';cv.style.cursor='pointer'}
+    else if(!click||!h){tip.style.display='none';cv.style.cursor='grab'}
+  }
+  const views={vIso:[-.75,1.05,21],vXY:[0,1.5707,19],vXZ:[0,.16,19]};
+  Object.keys(views).forEach(k=>$(k).onclick=()=>{goal=views[k];spin=false});
+  $('vSpin').onclick=()=>{spin=!spin;goal=null};
+  const size=()=>{const w=cv.clientWidth,h=cv.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()};
+  const ro=new ResizeObserver(size);ro.observe(cv);
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let t0=performance.now();
+  function loop(t){
+    const dt=Math.min(.05,(t-t0)/1000);t0=t;
+    if(goal){th+=(goal[0]-th)*.12;ph+=(goal[1]-ph)*.12;rad+=(goal[2]-rad)*.12;if(Math.abs(goal[0]-th)+Math.abs(goal[1]-ph)<.002)goal=null}
+    if(spin&&!reduce)th+=dt*.35;
+    pick.forEach((m,i)=>{if(m.userData.grow!==undefined){m.userData.grow=Math.min(1,m.userData.grow+dt*(reduce?99:2.5)-i*0);const s=1-Math.pow(1-m.userData.grow,3);m.scale.setScalar(Math.max(.01,s));if(m.userData.grow>=1)delete m.userData.grow}
+      if(!reduce)m.position.y=m.userData.base+Math.sin(t/900+i)*.04});
+    place();R.render(scene,cam);requestAnimationFrame(loop);
+  }
+  $('range').onchange=()=>build(true);
+  addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select,dialog'))return;const k={ArrowLeft:[.12,0],ArrowRight:[-.12,0],ArrowUp:[0,-.08],ArrowDown:[0,.08]}[e.key];if(!k)return;e.preventDefault();goal=null;th+=k[0];ph=Math.max(.15,Math.min(1.55,ph+k[1]))});
+  G={build};build(false);size();requestAnimationFrame(loop);
+  new MutationObserver(()=>build(false)).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+}
+
+function renderAll(anim){
+  const p=S.profile||{};
+  $('hello').textContent=p.name?`${p.name}님, 오늘의 오르막길에서 작은 재미를 발견했나요?`:'오늘의 오르막길에서 작은 재미를 발견했나요?';
+  const pref=p.types?.length?p.types:TYPES.map(t=>t.id);
+  const cur=$('lType').value;
+  $('lType').innerHTML=[...pref,...TYPES.map(t=>t.id).filter(i=>!pref.includes(i))].map(i=>`<option value="${i}">${T(i).n}</option>`).join('');
+  if(cur)$('lType').value=cur;
+  renderStats();renderFeed();G?.build(anim);
+}
+syncR();renderAll();init3D();
+if(!S.profile)openOnb();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#logForm input,#logForm textarea,#logForm select,#chore').forEach(e=>{was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
