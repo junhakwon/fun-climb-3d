@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fun Climb 3D</title>
-<meta name="claude:search" content="A personal growth tracker that asks what you enjoy and which kinds of fun drive you, then plots every activity you log as a glowing point in a 3D space: time on X, fun tier on Y, energy change on Z. You drag to orbit the climb path, log activities with tier, energy and a note, and get reframing ideas for chores. Dark mountain-green look, like a 3D habit journal.">
+<meta name="claude:search" content="A personal growth tracker that asks what you enjoy and which kinds of fun drive you, then plots every activity you log as a glowing point in a 3D space: time on X, fun tier on Y, how beneficial it is to you on Z. You drag to orbit the climb path, log activities with fun tier, benefit, energy and a note, and get reframing ideas for chores. Dark mountain-green look, like a 3D habit journal.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -76,7 +76,7 @@ dialog::backdrop{background:#000a}
     <div class="viewbtns">
       <button id="vIso">입체</button><button id="vXY">X·Y</button><button id="vXZ">X·Z</button><button id="vSpin">회전</button><select id="range" aria-label="기간" style="width:auto;min-height:44px;padding:0 8px"><option value="7">7일</option><option value="30">30일</option><option value="0" selected>전체</option></select>
     </div>
-    <div id="axes"><b>X</b> 시간(날짜) · <b>Y</b> 재미 단계(1→3) · <b>Z</b> 에너지 변화(−5→+5) · 크기 = 규율</div>
+    <div id="axes"><b>X</b> 시간(날짜) · <b>Y</b> 재미 단계(1→3) · <b>Z</b> 나에게 이로움(−5→+5) · 크기 = 규율</div>
     <p id="loading" style="position:absolute;inset:0;display:grid;place-items:center;margin:0;color:var(--mute)">3D 공간을 불러오는 중…</p>
   </section>
 
@@ -108,6 +108,8 @@ dialog::backdrop{background:#000a}
         </div>
         <label for="lTier">재미 단계: <b id="lTierV">2</b> <span id="lTierN" class="note"></span></label>
         <input id="lTier" type="range" min="1" max="3" value="2">
+        <label for="lBen">나에게 얼마나 이로웠나요? <b id="lBenV">+3</b> <span class="note">(해로움 −5 ~ +5 이로움)</span></label>
+        <input id="lBen" type="range" min="-5" max="5" value="3">
         <label for="lEnergy">에너지가 얼마나 채워졌나요? <b id="lEnergyV">+2</b></label>
         <input id="lEnergy" type="range" min="-5" max="5" value="2">
         <label for="lDisc">규율 점수 (얼마나 의지가 필요했나): <b id="lDiscV">3</b></label>
@@ -162,6 +164,7 @@ const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const dayNum=s=>{const [y,m,d]=s.split('-').map(Number);return Math.round(new Date(y,m-1,d).getTime()/864e5)};
+const BEN=l=>l.benefit??l.energy_delta??0,sg=n=>(n>0?'+':'')+n;
 const T=id=>TYPES.find(t=>t.id===id)||TYPES[0];
 
 let S={profile:null,logs:[],sample:false};
@@ -194,21 +197,21 @@ $('editProfile').onclick=openOnb;
 $('onb').addEventListener('cancel',e=>{if(!S.profile)e.preventDefault()});
 
 /* ---------- form ---------- */
-const syncR=()=>{$('lTierV').textContent=$('lTier').value;$('lTierN').textContent=TIER[$('lTier').value];const v=+$('lEnergy').value;$('lEnergyV').textContent=(v>0?'+':'')+v;$('lDiscV').textContent=$('lDisc').value};
-['lTier','lEnergy','lDisc'].forEach(i=>$(i).addEventListener('input',syncR));
+const syncR=()=>{$('lTierV').textContent=$('lTier').value;$('lTierN').textContent=TIER[$('lTier').value];const v=+$('lEnergy').value;$('lEnergyV').textContent=(v>0?'+':'')+v;$('lDiscV').textContent=$('lDisc').value;const b=+$('lBen').value;$('lBenV').textContent=(b>0?'+':'')+b};
+['lTier','lBen','lEnergy','lDisc'].forEach(i=>$(i).addEventListener('input',syncR));
 $('lDate').value=today();
 $('focusLog').onclick=()=>{$('lTitle').focus();$('lTitle').scrollIntoView({block:'center',behavior:'smooth'})};
 $('logForm').addEventListener('submit',e=>{
   e.preventDefault();
   if(S.sample){S.logs=[];S.sample=false}
-  S.logs.push({log_id:Date.now().toString(36),title:$('lTitle').value.trim(),fun_type_tag:$('lType').value,fun_tier:+$('lTier').value,energy_delta:+$('lEnergy').value,discipline_score:+$('lDisc').value,process_enjoyment_note:$('lNote').value.trim(),date:$('lDate').value||today(),saved_at:new Date().toISOString()});
+  S.logs.push({log_id:Date.now().toString(36),title:$('lTitle').value.trim(),fun_type_tag:$('lType').value,fun_tier:+$('lTier').value,benefit:+$('lBen').value,energy_delta:+$('lEnergy').value,discipline_score:+$('lDisc').value,process_enjoyment_note:$('lNote').value.trim(),date:$('lDate').value||today(),saved_at:new Date().toISOString()});
   save();$('lTitle').value='';$('lNote').value='';renderAll(true);
 });
 
 /* ---------- stats & feed ---------- */
 function fuel(){const cut=dayNum(today())-6,w=S.logs.filter(l=>dayNum(l.date)>=cut);if(!w.length)return 50;const avg=w.reduce((a,l)=>a+l.energy_delta+(l.fun_tier-2)*.5,0)/w.length;return Math.round(Math.max(0,Math.min(100,50+avg*9+Math.min(w.length,7)*1.5)))}
 function literacy(){const L=S.logs;if(!L.length)return null;const types=new Set(L.map(l=>l.fun_type_tag)).size,hi=L.filter(l=>l.fun_tier>1).length/L.length,notes=L.filter(l=>l.process_enjoyment_note).length/L.length,pos=L.filter(l=>l.energy_delta>0).length/L.length;return Math.round(types/6*25+hi*30+notes*25+pos*20)}
-function nudge(){const L=[...S.logs].sort((a,b)=>a.date<b.date?1:-1).slice(0,10);if(L.length<3)return '몇 개 더 기록하면 다음 단계 제안을 드릴게요.';const t1=L.filter(l=>l.fun_tier===1),t3=L.filter(l=>l.fun_tier===3);const likes=S.profile?.likes||[];if(t1.length/L.length>=.4)return '최근 기록의 '+Math.round(t1.length/L.length*100)+'%가 1단계(즉각적 쾌락)예요. 그중 하나를 '+(likes[0]?'“'+likes[0]+'” 같은 ':'')+'능동적인 활동으로 바꿔 2단계로 올라가 볼까요?';if(t3.length/L.length>=.4)return '3단계 재미가 꾸준해요. 지금 리듬을 지키는 게 가장 큰 성장입니다.';const best=[...L].sort((a,b)=>b.energy_delta-a.energy_delta)[0];return '가장 에너지를 채워준 건 “'+best.title+'”. 여기에 의미(목표와의 연결)를 하나 더하면 3단계가 됩니다.'}
+function nudge(){const L=[...S.logs].sort((a,b)=>a.date<b.date?1:-1).slice(0,10);if(L.length<3)return '몇 개 더 기록하면 다음 단계 제안을 드릴게요.';const dull=L.find(l=>BEN(l)>=3&&l.fun_tier===1);if(dull)return '“'+dull.title+'”은(는) 나에게 이롭지만 재미 단계가 낮아요. 아래 [의무를 재미로 잇기]에 넣어 Y축을 올려 보세요.';const t1=L.filter(l=>l.fun_tier===1),t3=L.filter(l=>l.fun_tier===3);const likes=S.profile?.likes||[];if(t1.length/L.length>=.4)return '최근 기록의 '+Math.round(t1.length/L.length*100)+'%가 1단계(즉각적 쾌락)예요. 그중 하나를 '+(likes[0]?'“'+likes[0]+'” 같은 ':'')+'능동적인 활동으로 바꿔 2단계로 올라가 볼까요?';if(t3.length/L.length>=.4)return '3단계 재미가 꾸준해요. 지금 리듬을 지키는 게 가장 큰 성장입니다.';const best=[...L].sort((a,b)=>b.energy_delta-a.energy_delta)[0];return '가장 에너지를 채워준 건 “'+best.title+'”. 여기에 의미(목표와의 연결)를 하나 더하면 3단계가 됩니다.'}
 function renderStats(){
   const L=S.logs,f=fuel();
   $('fuelNum').textContent=f;$('fuelBar').style.width=f+'%';
@@ -224,18 +227,18 @@ function renderStats(){
 }
 function renderFeed(){
   const L=[...S.logs].sort((a,b)=>a.date<b.date?1:-1);
-  $('feed').innerHTML=L.length?L.map(l=>`<li style="--c:${T(l.fun_type_tag).c}"><button class="x" data-del="${esc(l.log_id)}" aria-label="삭제">삭제</button><b>${esc(l.title)}</b><br><small>${esc(l.date)} · ${T(l.fun_type_tag).n} · 단계 ${l.fun_tier} · 에너지 ${l.energy_delta>0?'+':''}${l.energy_delta}</small>${l.process_enjoyment_note?`<br>“${esc(l.process_enjoyment_note)}”`:''}</li>`).join(''):'<li style="--c:var(--line)">첫 활동을 기록하면 3D 공간에 점이 떠올라요.</li>';
+  $('feed').innerHTML=L.length?L.map(l=>`<li style="--c:${T(l.fun_type_tag).c}"><button class="x" data-del="${esc(l.log_id)}" aria-label="삭제">삭제</button><b>${esc(l.title)}</b><br><small>${esc(l.date)} · ${T(l.fun_type_tag).n} · 재미 ${l.fun_tier} · 이로움 ${sg(BEN(l))} · 에너지 ${sg(l.energy_delta)}</small>${l.process_enjoyment_note?`<br>“${esc(l.process_enjoyment_note)}”`:''}</li>`).join(''):'<li style="--c:var(--line)">첫 활동을 기록하면 3D 공간에 점이 떠올라요.</li>';
   $('sampleNote').textContent=S.sample?'지금 보이는 기록은 샘플이에요. 첫 활동을 올리면 사라집니다.':'';
   $('legend').innerHTML=TYPES.map(t=>`<span style="--c:${t.c}">${t.n}</span>`).join('');
 }
 let lastDel=null;$('feed').addEventListener('click',e=>{const id=e.target.dataset?.del;if(!id)return;lastDel=S.logs.find(l=>l.log_id===id);S.logs=S.logs.filter(l=>l.log_id!==id);save();renderAll();$('undo').hidden=false;$('undo').textContent='되돌리기: '+lastDel.title});
 $('undo').onclick=()=>{if(lastDel){S.logs.push(lastDel);lastDel=null;save();renderAll(true)}$('undo').hidden=true};
-$('importBtn').onclick=()=>{try{const d=JSON.parse($('importTxt').value);if(!Array.isArray(d.logs))throw 0;S.logs=d.logs.filter(l=>l&&l.date&&l.title).map(l=>({...l,fun_tier:+l.fun_tier||1,energy_delta:+l.energy_delta||0,discipline_score:+l.discipline_score||3}));if(d.profile)S.profile=d.profile;S.sample=false;save();renderAll(true);$('importMsg').textContent=S.logs.length+'개 기록을 불러왔어요.'}catch(e){$('importMsg').textContent='형식이 맞지 않아요. [데이터 복사]로 만든 JSON을 붙여 넣어 주세요.'}};
+$('importBtn').onclick=()=>{try{const d=JSON.parse($('importTxt').value);if(!Array.isArray(d.logs))throw 0;S.logs=d.logs.filter(l=>l&&l.date&&l.title).map(l=>({...l,fun_tier:+l.fun_tier||1,energy_delta:+l.energy_delta||0,benefit:l.benefit==null?undefined:+l.benefit,discipline_score:+l.discipline_score||3}));if(d.profile)S.profile=d.profile;S.sample=false;save();renderAll(true);$('importMsg').textContent=S.logs.length+'개 기록을 불러왔어요.'}catch(e){$('importMsg').textContent='형식이 맞지 않아요. [데이터 복사]로 만든 JSON을 붙여 넣어 주세요.'}};
 $('copyData').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S,null,1));$('copyData').textContent='복사됨'}catch(e){$('copyData').textContent='복사 실패'}setTimeout(()=>$('copyData').textContent='데이터 복사',1500)};
 $('sample').onclick=()=>{
   const t=dayNum(today()),D=k=>{const d=new Date((t-k)*864e5);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
   const raw=[[13,'SNS 스크롤','play',1,-2,1,''],[12,'턱걸이 3세트','challenge',2,2,4,'마지막 개수에서 버틴 느낌'],[11,'일본어 기사 1개','explore',2,1,3,'모르는 단어 3개가 재밌었음'],[10,'야근','flow',1,-4,5,''],[9,'친구와 등산','connect',3,4,2,'정상보다 중간 대화가 좋았음'],[8,'턱걸이 5세트','challenge',3,3,3,'기록 갱신'],[7,'유튜브 몰아보기','play',1,-1,1,''],[6,'스케치 30분','create',2,3,2,'선이 마음대로 안 나와도 즐거움'],[5,'일본어 팟캐스트','explore',3,3,2,'자막 없이 절반 이해'],[4,'밀린 정리','flow',2,1,4,'음악 켜니 금방'],[3,'턱걸이 + 기록 영상','create',3,4,3,'폼이 좋아진 게 보임'],[2,'회의 연속','connect',1,-3,4,''],[1,'혼자 산책','flow',2,3,1,'새 길 발견'],[0,'턱걸이 6세트','challenge',3,5,3,'몸이 가벼움']];
-  S.logs=raw.map((r,i)=>({log_id:'s'+i,date:D(r[0]),title:r[1],fun_type_tag:r[2],fun_tier:r[3],energy_delta:r[4],discipline_score:r[5],process_enjoyment_note:r[6]}));
+  S.logs=raw.map((r,i)=>({log_id:'s'+i,date:D(r[0]),title:r[1],fun_type_tag:r[2],fun_tier:r[3],energy_delta:r[4],benefit:[-3,4,4,1,3,5,-2,2,4,2,4,1,2,5][i],discipline_score:r[5],process_enjoyment_note:r[6]}));
   S.sample=true;save();renderAll(true);
 };
 
@@ -275,7 +278,7 @@ function init3D(){
     ax([0,0,-Dz/2],[W+.8,0,-Dz/2],0xff7a59);ax([0,0,-Dz/2],[0,H+.6,-Dz/2],0x6fe0a8);ax([0,0,-Dz/2],[0,0,Dz/2+.8],0x4cc3ff);
     const lx=label('X 시간 →',34,'#ff7a59');lx.position.set(W+1.4,0,-Dz/2);frame.add(lx);
     const ly=label('Y 재미 단계 ↑',34,dark()?'#6fe0a8':'#1f8a5b');ly.position.set(0,H+1,-Dz/2);frame.add(ly);
-    const lz=label('Z 에너지 +',34,'#4cc3ff');lz.position.set(0,0,Dz/2+1.4);frame.add(lz);
+    const lz=label('Z 나에게 이로움 +',34,'#4cc3ff');lz.position.set(0,0,Dz/2+1.4);frame.add(lz);
     const floor=new THREE.Mesh(new THREE.PlaneGeometry(W,Dz),new THREE.MeshBasicMaterial({color:dark()?0x10241d:0xe3efe7,transparent:true,opacity:.6,side:THREE.DoubleSide}));floor.rotation.x=-Math.PI/2;floor.position.set(W/2,-.01,0);frame.add(floor);
     if(days){days.forEach(([d,x])=>{const s=label(d.slice(5),26,ink);s.position.set(x,-.5,Dz/2+.3);frame.add(s)})}
   }
@@ -290,7 +293,7 @@ function init3D(){
     const same={},pts=[],dayMarks=new Map();
     L.forEach(l=>{
       const k=l.date,j=same[k]=(same[k]||0)+1;
-      const x=(dayNum(l.date)-d0)/span*W,y=(l.fun_tier-.5)/3*H,z=l.energy_delta/5*Dz/2+(j-1)*.25;
+      const x=(dayNum(l.date)-d0)/span*W,y=(l.fun_tier-.5)/3*H,z=BEN(l)/5*Dz/2+(j-1)*.25;
       const col=new THREE.Color(T(l.fun_type_tag).c),r=.14+l.discipline_score*.05;
       const m=new THREE.Mesh(new THREE.SphereGeometry(r,24,16),new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.35,roughness:.4}));
       m.position.set(x,y,z);m.userData={l,base:y};if(anim){m.scale.setScalar(.01);m.userData.grow=0}dots.add(m);pick.push(m);
@@ -320,7 +323,7 @@ function init3D(){
     const h=ray.intersectObjects(pick)[0];
     if(hot&&(!h||h.object!==hot)){hot.material.emissiveIntensity=.35;hot=null}
     if(h){hot=h.object;hot.material.emissiveIntensity=.9;const l=hot.userData.l;
-      tip.innerHTML=`<b>${esc(l.title)}</b><br>${esc(l.date)} · ${T(l.fun_type_tag).n}<br>단계 ${l.fun_tier} (${TIER[l.fun_tier]}) · 에너지 ${l.energy_delta>0?'+':''}${l.energy_delta} · 규율 ${l.discipline_score}${l.process_enjoyment_note?'<br>“'+esc(l.process_enjoyment_note)+'”':''}`;
+      tip.innerHTML=`<b>${esc(l.title)}</b><br>${esc(l.date)} · ${T(l.fun_type_tag).n}<br>재미 ${l.fun_tier} (${TIER[l.fun_tier]}) · 이로움 ${sg(BEN(l))} · 에너지 ${sg(l.energy_delta)} · 규율 ${l.discipline_score}${l.process_enjoyment_note?'<br>“'+esc(l.process_enjoyment_note)+'”':''}`;
       tip.style.display='block';tip.style.left=Math.min(b.width-250,e.clientX-b.left+12)+'px';tip.style.top=Math.max(4,e.clientY-b.top-10)+'px';cv.style.cursor='pointer'}
     else if(!click||!h){tip.style.display='none';cv.style.cursor='grab'}
   }
